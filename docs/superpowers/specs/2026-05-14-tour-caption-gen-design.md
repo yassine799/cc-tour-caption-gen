@@ -38,7 +38,7 @@ All fields are editable text inputs. No field is required — captions generate 
 | City | Text | empty | Displayed uppercase in caption 01 |
 | Venue | Text | empty | |
 | Date | Date picker | empty | Displayed as "Month Day" (e.g. "June 18") |
-| Flag | Text (emoji) | empty | User pastes/types flag emoji directly |
+| Flag | Text (emoji) | empty | Auto-populated from City via Nominatim geocoding (see below); user can override |
 | Call to action | Text | "Tickets now on sale." | Full sentence, user editable |
 
 ---
@@ -54,6 +54,32 @@ Three deterministic variations, live-updating on every keystroke. If City, Venue
 | 03 | `VENUE · City 🏳 · DATE. CTA` |
 
 Caption 01 has a red left border to indicate it as the primary/recommended variation.
+
+---
+
+## City → Flag Auto-Population
+
+When the user leaves the City field (on blur), the app calls the Nominatim geocoding API (OpenStreetMap, free, no API key, CORS-enabled):
+
+```
+GET https://nominatim.openstreetmap.org/search?q=CITY&format=json&limit=1&addressdetails=1
+```
+
+Response includes `address.country_code` (ISO 3166-1 alpha-2, e.g. `"us"`). This is converted to a flag emoji via regional indicator symbols:
+
+```js
+const codeToFlag = (code) =>
+  [...code.toUpperCase()].map(c =>
+    String.fromCodePoint(c.charCodeAt(0) - 65 + 0x1F1E6)
+  ).join('');
+```
+
+**Behaviour:**
+- Triggers on blur of the City field, debounced 300ms
+- Flag field shows a subtle `…` placeholder while fetching
+- On success: flag emoji is set (overwrites previous value)
+- On failure / empty result: flag field unchanged, no error shown
+- User can always type directly into the Flag field to override
 
 ---
 
